@@ -7,7 +7,10 @@ Usage: python generate_recap.py → index.html
 import csv, io, os, json, re
 
 # ── Data URLs ────────────────────────────────────────────────────────
-RECAP_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSg6im6IYB6HXMGzQbmmBnLw9SfQLzxCSo8OfChxlJLhsB6BBCO0wPF_TMch0YgAbtFqYkwDWrsxRe7/pub?gid=869619953&single=true&output=csv"
+# The recap tab, through hoopsmatic.com (December 17, 2026) and no longer from the
+# sheet's "published to the web" link: the same rows and columns A to L. The "?v=1"
+# is there because fetch_csv adds "&_cb=..." to whatever it is given.
+RECAP_URL = "https://hoopsmatic.com/api/feeds/recap?v=1"
 NAME_MAP_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2iZj3avZ_-CAWKu-f_pxZkf38M0quXQwMbyTXmHsN6-c9V8vU1l_sNaxg0y8dl07dqraU3_5Z3b8D/pub?gid=1197809522&single=true&output=csv"
 
 # ── Mappings ─────────────────────────────────────────────────────────
@@ -110,7 +113,15 @@ def fetch_csv(url):
     """Fetch CSV with cache-busting and forced UTF-8."""
     import requests, time
     url += f"&_cb={int(time.time())}"
-    r = requests.get(url, timeout=30, headers={"Cache-Control": "no-cache"})
+    r = requests.get(url, timeout=30, headers={
+        "Cache-Control": "no-cache",
+        # a browser's name: Cloudflare, in front of hoopsmatic.com, can refuse
+        # a request that announces itself as python-requests
+        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")})
+    # a refusal must stop the run: its error page would otherwise be read as an
+    # empty recap and published
+    r.raise_for_status()
     r.encoding = "utf-8"
     return r.text
 
